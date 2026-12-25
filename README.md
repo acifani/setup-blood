@@ -7,7 +7,7 @@ This action sets up a [Blood](https://github.com/anomalyco/blood) environment fo
 
 - downloads a version of Blood, checks it against the checksum in its release, and adds it to the PATH
 - caches the packages your project depends on
-- shows compiler errors and failed tests as annotations on your code
+- shows compiler errors and failed tests as annotations on your code, if your project is at the root of the repository
 
 ## Usage
 
@@ -22,6 +22,8 @@ steps:
 ```
 
 Blood is pre-alpha and any release can break your code, so it is best to use an exact version.
+
+If your project depends on packages, run `blood pkg fetch` before the other commands. It reuses the cached packages.
 
 ### Use the version your project pins
 
@@ -82,14 +84,12 @@ The action also sets `BLOOD_TOOLCHAIN=local`, so that `blood` always runs the in
 
 ## Supported runners
 
-| Runner                                 | Notes                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| `ubuntu-latest`, `ubuntu-24.04`        |                                                                           |
-| `ubuntu-26.04-arm`, `ubuntu-24.04-arm` |                                                                           |
-| `macos-latest`, `macos-15`             | To build for WebAssembly, run `brew install llvm lld` first.              |
-| `windows-latest`                       | Blood's Windows support is experimental and starts with version `0.0.21`. |
+The action is tested on `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest` and `windows-latest`.
 
-Blood needs Clang 16 or later to build programs. These runners include it, but `ubuntu-22.04` does not. Blood has no builds for Intel Macs or Windows on Arm.
+- **Clang:** Blood needs version 16 or later to build programs. `ubuntu-22.04` has an older one.
+- **WebAssembly on macOS:** run `brew install llvm lld` first, because the runners have no `wasm-ld`.
+- **Windows:** Blood's support is experimental and starts with version `0.0.21`.
+- **Not supported:** Blood has no builds for Intel Macs or Windows on Arm.
 
 ## Development
 
