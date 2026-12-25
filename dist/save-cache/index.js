@@ -96441,10 +96441,12 @@ function getPackageDirs(env = process.env, platform = process.platform) {
     if (env.BLOOD_PKG_CACHE) {
         return [env.BLOOD_PKG_CACHE];
     }
-    const root = platform === 'win32' && env.LOCALAPPDATA
-        ? __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(env.LOCALAPPDATA, 'blood', 'cache')
-        : __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(__WEBPACK_EXTERNAL_MODULE_node_os_e12349cb_default__.homedir(), '.cache', 'blood');
-    // Blood 0.0.22 and older use pkgs, later versions use v1/pkgs.
+    // The first folder is for Blood 0.0.22 and older, the second for later versions.
+    if (platform === 'win32' && env.LOCALAPPDATA) {
+        const root = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(env.LOCALAPPDATA, 'blood');
+        return [__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, 'pkgs'), __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, 'cache', 'v1', 'pkgs')];
+    }
+    const root = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(__WEBPACK_EXTERNAL_MODULE_node_os_e12349cb_default__.homedir(), '.cache', 'blood');
     return [__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, 'pkgs'), __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, 'v1', 'pkgs')];
 }
 async function restorePackages(version) {

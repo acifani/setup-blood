@@ -16,11 +16,12 @@ export function getPackageDirs(
   if (env.BLOOD_PKG_CACHE) {
     return [env.BLOOD_PKG_CACHE];
   }
-  const root =
-    platform === 'win32' && env.LOCALAPPDATA
-      ? path.join(env.LOCALAPPDATA, 'blood', 'cache')
-      : path.join(os.homedir(), '.cache', 'blood');
-  // Blood 0.0.22 and older use pkgs, later versions use v1/pkgs.
+  // The first folder is for Blood 0.0.22 and older, the second for later versions.
+  if (platform === 'win32' && env.LOCALAPPDATA) {
+    const root = path.join(env.LOCALAPPDATA, 'blood');
+    return [path.join(root, 'pkgs'), path.join(root, 'cache', 'v1', 'pkgs')];
+  }
+  const root = path.join(os.homedir(), '.cache', 'blood');
   return [path.join(root, 'pkgs'), path.join(root, 'v1', 'pkgs')];
 }
 

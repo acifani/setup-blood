@@ -57,11 +57,15 @@ jobs:
         run: blood build project.main --target wasm32-wasip1 -o "$RUNNER_TEMP/project.wasm"
 
   cache:
-    name: Package cache
-    # Restores the cache that the ubuntu-latest job saved
+    name: Package cache on ${{ matrix.os }}
+    # Restores the caches that the platforms jobs saved
     needs: platforms
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
 

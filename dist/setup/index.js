@@ -96434,10 +96434,12 @@ function getPackageDirs(env = process.env, platform = process.platform) {
     if (env.BLOOD_PKG_CACHE) {
         return [env.BLOOD_PKG_CACHE];
     }
-    const root = platform === 'win32' && env.LOCALAPPDATA
-        ? external_node_path_["default"].join(env.LOCALAPPDATA, 'blood', 'cache')
-        : external_node_path_["default"].join(__WEBPACK_EXTERNAL_MODULE_node_os_e12349cb_default__.homedir(), '.cache', 'blood');
-    // Blood 0.0.22 and older use pkgs, later versions use v1/pkgs.
+    // The first folder is for Blood 0.0.22 and older, the second for later versions.
+    if (platform === 'win32' && env.LOCALAPPDATA) {
+        const root = external_node_path_["default"].join(env.LOCALAPPDATA, 'blood');
+        return [external_node_path_["default"].join(root, 'pkgs'), external_node_path_["default"].join(root, 'cache', 'v1', 'pkgs')];
+    }
+    const root = external_node_path_["default"].join(__WEBPACK_EXTERNAL_MODULE_node_os_e12349cb_default__.homedir(), '.cache', 'blood');
     return [external_node_path_["default"].join(root, 'pkgs'), external_node_path_["default"].join(root, 'v1', 'pkgs')];
 }
 async function restorePackages(version) {

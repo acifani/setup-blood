@@ -16,8 +16,8 @@ test('getPackageDirs defaults to the cache folder of the user', () => {
     path.join(root, 'pkgs'),
     path.join(root, 'v1', 'pkgs'),
   ]);
-  assert.equal(
-    getPackageDirs({ LOCALAPPDATA: 'local' }, 'win32')[0],
-    path.join('local', 'blood', 'cache', 'pkgs'),
-  );
+  assert.deepEqual(getPackageDirs({ LOCALAPPDATA: 'local' }, 'win32'), [
+    path.join('local', 'blood', 'pkgs'),
+    path.join('local', 'blood', 'cache', 'v1', 'pkgs'),
+  ]);
 });
