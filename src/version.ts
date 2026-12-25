@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { download, releasesUrl } from "./download.ts";
+import * as core from "@actions/core";
+import { downloadRelease } from "./release.ts";
 
 export async function resolveVersion(version: string, versionFile: string): Promise<string> {
   if (version) {
@@ -11,7 +12,7 @@ export async function resolveVersion(version: string, versionFile: string): Prom
   const file = files.find((name) => existsSync(name));
   const pin = file && readPin(readFileSync(file, "utf8"));
   if (pin) {
-    console.log(`${file} pins Blood ${pin}.`);
+    core.info(`${file} pins Blood ${pin}.`);
     return parseVersion(pin);
   }
   if (versionFile) {
@@ -22,7 +23,7 @@ export async function resolveVersion(version: string, versionFile: string): Prom
     );
   }
 
-  console.log("The project doesn't pin a Blood version. Using the latest release.");
+  core.info("The project doesn't pin a Blood version. Using the latest release.");
   return latestVersion();
 }
 
@@ -43,8 +44,8 @@ export function readPin(manifest: string): string | undefined {
 
 async function latestVersion(): Promise<string> {
   // The files listed here have the version in their names. GitHub's API would need a token.
-  const checksums = await download(`${releasesUrl}/latest/download/SHA256SUMS.txt`);
-  const version = /blood-(\d+\.\d+\.\d+)-/.exec(String(checksums))?.[1];
-  if (!version) throw new Error(`Couldn't find the latest Blood release. See ${releasesUrl}`);
+  const checksums = await downloadRelease("latest/download/SHA256SUMS.txt");
+  const version = /blood-(\d+\.\d+\.\d+)-/.exec(readFileSync(checksums, "utf8"))?.[1];
+  if (!version) throw new Error("Couldn't find the version of the latest Blood release.");
   return version;
 }

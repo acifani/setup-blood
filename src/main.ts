@@ -1,26 +1,27 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
 import path from "node:path";
+import * as core from "@actions/core";
+import { restorePackages } from "./cache.ts";
 import { install } from "./install.ts";
 import { resolveVersion } from "./version.ts";
 
-const env = process.env as Record<string, string>;
-
 try {
-  const version = await resolveVersion(env["INPUT_BLOOD-VERSION"], env["INPUT_BLOOD-VERSION-FILE"]);
-  const bloodPath = await install(version, env.RUNNER_TOOL_CACHE);
+  const version = await resolveVersion(
+    core.getInput("blood-version"),
+    core.getInput("blood-version-file"),
+  );
+  const bloodPath = await install(version);
 
   // Without this, blood stops when the project pins a version other than the installed one.
-  env.BLOOD_TOOLCHAIN = "local";
-  console.log(execFileSync(path.join(bloodPath, "blood"), ["--version"], { encoding: "utf8" }));
+  core.exportVariable("BLOOD_TOOLCHAIN", "local");
+  core.addPath(bloodPath);
+  core.info(execFileSync(path.join(bloodPath, "blood"), ["--version"], { encoding: "utf8" }));
 
-  appendFileSync(env.GITHUB_ENV, "BLOOD_TOOLCHAIN=local\n");
-  appendFileSync(env.GITHUB_PATH, `${bloodPath}\n`);
-  appendFileSync(env.GITHUB_OUTPUT, `blood-version=${version}\nblood-path=${bloodPath}\n`);
-  console.log(`::add-matcher::${path.join(import.meta.dirname, "../matchers.json")}`);
+  core.setOutput("blood-version", version);
+  core.setOutput("blood-path", bloodPath);
+  core.info(`::add-matcher::${path.join(import.meta.dirname, "../matchers.json")}`);
+
+  await restorePackages(version);
 } catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  // A line break would end the ::error:: command.
-  console.log(`::error::${message.replaceAll("\n", "%0A")}`);
-  process.exitCode = 1;
+  core.setFailed(error instanceof Error ? error.message : String(error));
 }

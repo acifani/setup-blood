@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Built from src, so hide it in diffs.
+dist/** -diff linguist-generated=true
