@@ -9,7 +9,8 @@
     "build": "esbuild src/main.ts src/post.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "check": "oxfmt --check . '!dist' && oxlint --deny-warnings src test && tsc",
     "fix": "oxfmt . '!dist' && oxlint --fix src test",
-    "test": "node --test"
+    "test": "node --test",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@actions/cache": "^6.3.0",

@@ -109,4 +109,4 @@ npm run check # formatting, lint and types
 npm run fix   # fixes formatting and lint
 ```
 
-After you change `src`, run `npm run build` and commit `dist` too. The checks on your pull request fail if you forget.
+`npm ci` also sets up a Git hook that builds `dist` from `src` and adds it to every commit.

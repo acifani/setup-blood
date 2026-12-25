@@ -1,0 +1,5 @@
+#!/bin/sh
+# Builds dist from src and adds it to the commit, so that the two always match.
+set -e
+npm run --silent build -- --log-level=warning
+git add dist
