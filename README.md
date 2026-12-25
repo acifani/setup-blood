@@ -48,6 +48,20 @@ To try your project on the newest release, use `latest`. The action also install
     blood-version: latest
 ```
 
+## Cache packages
+
+If your project has a `package.lock` file, the action caches the packages that `blood pkg fetch` downloads. The next run restores them, and `blood pkg fetch` then has nothing to download. When `package.lock` or the Blood version changes, the action makes a new cache.
+
+By default, it looks for `package.lock` files in the whole repository. To use only one of them, pass its path:
+
+```yaml
+- uses: acifani/setup-blood@v1
+  with:
+    cache-dependency-path: app/package.lock
+```
+
+To turn caching off, set `cache` to `false`.
+
 ## Choose a runner
 
 | Runner                              | Works                                                            |
@@ -64,7 +78,11 @@ GitHub shows compiler errors and failed tests next to the line that caused them.
 
 ## Use the installed version in later steps
 
-The action has two outputs: `blood-version`, such as `0.0.23`, and `blood-path`, the folder of the `blood` executable.
+The action has these outputs:
+
+- `blood-version` is the installed version, such as `0.0.23`.
+- `blood-path` is the folder of the `blood` executable.
+- `cache-hit` is `true` if the packages came from the cache.
 
 ```yaml
 - uses: acifani/setup-blood@v1
@@ -76,7 +94,9 @@ The action has two outputs: `blood-version`, such as `0.0.23`, and `blood-path`,
 
 The action checks each download against the SHA-256 checksum in Blood's release. It needs no token or permissions.
 
-It has no dependencies and no build step. GitHub runs the files in [`src`](src) as they are, so you can read everything it does there. To make sure that code never changes, replace `v1` with a full commit SHA.
+GitHub runs the files in [`dist`](dist), which are built from [`src`](src) and GitHub's official [`@actions` packages](https://github.com/actions/toolkit). Each change to this repository is tested to confirm that `dist` matches the source. You can check it yourself with `npm ci && npm run build && git diff --stat`, which prints nothing if they match.
+
+To make sure that code never changes, replace `v1` with a full commit SHA.
 
 ## Contributing
 
@@ -89,4 +109,4 @@ npm run check # formatting, lint and types
 npm run fix   # fixes formatting and lint
 ```
 
-GitHub runs `src/main.ts` without installing npm packages, so the code in `src` can only import from Node.js.
+After you change `src`, run `npm run build` and commit `dist` too. The checks on your pull request fail if you forget.

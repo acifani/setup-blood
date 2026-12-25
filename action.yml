@@ -9,11 +9,21 @@ inputs:
     description: Blood version to install, such as 0.0.23, or latest. By default, the version your project pins, or the latest release if it doesn't pin one.
   blood-version-file:
     description: Path to the workspace.blood or package.blood file that pins the version, if it isn't at the root of the repository. Ignored if blood-version is set.
+  cache:
+    description: Whether to cache the packages your project downloads. Set to false to turn it off.
+    default: "true"
+  cache-dependency-path:
+    description: Path or glob pattern of the package.lock files. The cache is renewed when they change.
+    default: "**/package.lock"
 outputs:
   blood-version:
     description: Installed Blood version
   blood-path:
     description: Folder of the blood executable
+  cache-hit:
+    description: Whether the packages came from the cache
 runs:
   using: node24
-  main: src/main.ts
+  main: dist/main.js
+  post: dist/post.js
+  post-if: success()

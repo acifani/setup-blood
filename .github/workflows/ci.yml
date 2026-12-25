@@ -23,6 +23,13 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: Check that dist is built from src
+        run: |
+          npm run build
+          if ! git diff --exit-code --stat dist; then
+            echo '::error::dist is out of date. Run npm run build and commit the result.'
+            exit 1
+          fi
 
   # The next jobs run the action like a user does, without npm ci.
   runners:
@@ -40,6 +47,7 @@ jobs:
           blood-version-file: test/project/package.blood
       - run: |
           blood --version | grep 'blood 0.0.23 '
+          blood pkg fetch
           blood test
           blood run | grep 'hello from Blood'
         working-directory: test/project
@@ -47,6 +55,27 @@ jobs:
         # macOS runners have no wasm-ld.
         if: runner.os != 'macOS'
         run: blood build project.main --target wasm32-wasip1 -o project.wasm
+        working-directory: test/project
+
+  cache:
+    name: cache on ${{ matrix.os }}
+    # Uses the packages that these jobs cached.
+    needs: runners
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        id: blood
+        with:
+          blood-version-file: test/project/package.blood
+      - run: |
+          test '${{ steps.blood.outputs.cache-hit }}' = true
+          blood pkg fetch --offline
         working-directory: test/project
 
   versions:
