@@ -1,0 +1,28 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "blood",
+      "pattern": [
+        {
+          "regexp": "\\[\\w+\\] rejected (\\w+): (.+) at (\\S.*\\.blood):(\\d+):(\\d+)(?: \\(expr \\d+\\))?$",
+          "code": 1,
+          "message": 2,
+          "file": 3,
+          "line": 4,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "owner": "blood-test",
+      "pattern": [
+        {
+          "regexp": "^\\s*fail .*blood failure: (.+) \\((\\S.*\\.blood):(\\d+)\\)$",
+          "message": 1,
+          "file": 2,
+          "line": 3
+        }
+      ]
+    }
+  ]
+}
