@@ -1,32 +1,22 @@
 {
   "name": "setup-blood",
-  "version": "1.0.0",
   "private": true,
   "description": "Set up Blood in GitHub Actions",
+  "license": "MIT",
+  "author": "Alessandro Cifani",
   "type": "module",
   "scripts": {
-    "build": "tsc && ncc build src/index.ts -o dist/setup && ncc build src/save-cache.ts -o dist/save-cache",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "node --test \"test/*.test.ts\""
+    "check": "oxfmt --check && oxlint --deny-warnings && tsc",
+    "fix": "oxfmt && oxlint --fix",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=24"
-  },
-  "author": "Alessandro Cifani",
-  "license": "MIT",
-  "dependencies": {
-    "@actions/cache": "^6.3.0",
-    "@actions/core": "^3.0.1",
-    "@actions/glob": "^0.7.0",
-    "@actions/http-client": "^4.0.1",
-    "@actions/tool-cache": "^4.0.0"
-  },
-  "devDependencies": {
-    "@tsconfig/node24": "^24.0.6",
-    "@types/node": "^24.0.0",
-    "@vercel/ncc": "^0.45.1",
-    "prettier": "^3.10.3",
-    "typescript": "^6.0.3"
   }
 }

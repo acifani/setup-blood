@@ -1,0 +1,19 @@
+name: Move the major version tag
+
+# Releasing v1.2.3 moves v1 to it, so that users of setup-blood@v1 get the update.
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: write
+
+jobs:
+  move-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag --force "$major"
+          git push --force origin "refs/tags/$major"

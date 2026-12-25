@@ -1,65 +1,74 @@
-import * as core from '@actions/core';
-import * as tool from '@actions/tool-cache';
-import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { findChecksum, getBuild, releasesUrl } from './release.ts';
+import { execFileSync } from "node:child_process";
+import { hash } from "node:crypto";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { download, releasesUrl } from "./download.ts";
 
-const toolName = 'blood';
+const builds: Record<string, string> = {
+  "linux-x64": "linux-x86_64.tar.gz",
+  "linux-arm64": "linux-arm64.tar.gz",
+  "darwin-arm64": "macos-arm64.tar.gz",
+  "win32-x64": "windows-x86_64.zip",
+};
 
-/** Installs Blood and returns the folder that holds the blood executable. */
-export async function installBlood(version: string): Promise<string> {
-  const { archive, binDir } = getBuild(version, process.platform, process.arch);
+/** Installs Blood in the runner's tool cache and returns the folder of its executable. */
+export async function install(version: string, toolCache: string): Promise<string> {
+  const archive = archiveName(version, process.platform, process.arch);
+  const folder = path.join(toolCache, "blood", version, process.arch);
+  // Self-hosted runners keep the tool cache between jobs. This file tells a finished
+  // installation from one that was interrupted.
+  const marker = path.join(folder, ".complete");
 
-  let installDir = tool.find(toolName, version);
-  if (installDir) {
-    core.info(`Found Blood ${version} in the tool cache`);
-  } else {
-    const archivePath = await download(version, archive);
-    core.info(`Extracting ${archive}`);
-    const extractedPath = archive.endsWith('.zip')
-      ? await tool.extractZip(archivePath)
-      : await tool.extractTar(archivePath);
-    installDir = await tool.cacheDir(extractedPath, toolName, version);
+  if (!existsSync(marker)) {
+    const archivePath = path.join(folder, archive);
+    const content = await downloadArchive(version, archive);
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(archivePath, content);
+    execFileSync(tarPath(), ["-xf", archivePath, "-C", folder]);
+    rmSync(archivePath);
+    writeFileSync(marker, "");
   }
 
-  return path.join(installDir, binDir);
+  return process.platform === "win32" ? path.join(folder, "bin") : folder;
 }
 
-async function download(version: string, archive: string): Promise<string> {
-  const baseUrl = `${releasesUrl}/download/v${version}`;
-  core.info(`Downloading ${baseUrl}/${archive}`);
-
-  let checksumsPath: string;
-  let archivePath: string;
-  try {
-    checksumsPath = await tool.downloadTool(`${baseUrl}/SHA256SUMS.txt`);
-    archivePath = await tool.downloadTool(`${baseUrl}/${archive}`);
-  } catch (error) {
-    if (error instanceof tool.HTTPError && error.httpStatusCode === 404) {
-      throw new Error(
-        `Blood ${version} does not exist or has no ${archive}. See ${releasesUrl}`,
-      );
-    }
-    throw new Error(`Failed to download Blood ${version}: ${error}`);
-  }
-
-  const expected = findChecksum(
-    fs.readFileSync(checksumsPath, 'utf8'),
-    archive,
-  );
-  const actual = await sha256(archivePath);
-  if (actual !== expected) {
+export function archiveName(version: string, platform: string, arch: string): string {
+  const build = builds[`${platform}-${arch}`];
+  if (!build) {
     throw new Error(
-      `${archive} has the SHA-256 checksum ${actual}, but the release lists ${expected}`,
+      `Blood doesn't run on ${platform} ${arch}. Use a Linux, Windows x64 or Apple silicon runner.`,
     );
   }
-  return archivePath;
+  return `blood-${version}-${build}`;
 }
 
-async function sha256(file: string): Promise<string> {
-  const hash = createHash('sha256');
-  await pipeline(fs.createReadStream(file), hash);
-  return hash.digest('hex');
+async function downloadArchive(version: string, archive: string): Promise<Buffer> {
+  const url = `${releasesUrl}/download/v${version}`;
+  console.log(`Downloading ${url}/${archive}`);
+  const checksums = await download(`${url}/SHA256SUMS.txt`);
+  const content = await download(`${url}/${archive}`);
+  if (!checksums || !content) {
+    throw new Error(`Couldn't find ${archive} in the Blood releases. See ${releasesUrl}`);
+  }
+  verifyChecksum(archive, content, checksums.toString());
+  return content;
+}
+
+export function verifyChecksum(archive: string, content: Buffer, checksums: string): void {
+  const line = checksums.split(/\r?\n/).find((line) => line.endsWith(`  ${archive}`));
+  const expected = line?.split(" ")[0];
+  const actual = hash("sha256", content);
+  if (actual !== expected) {
+    throw new Error(
+      `${archive} is corrupt. Its SHA-256 checksum is ${actual}, but the release lists ${expected}.`,
+    );
+  }
+}
+
+function tarPath(): string {
+  // Git for Windows can put its own tar first on the PATH, and that one can't read zip files.
+  return process.platform === "win32"
+    ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar";
 }

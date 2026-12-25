@@ -1,106 +1,92 @@
 # setup-blood
 
-[![Check dist/](https://github.com/acifani/setup-blood/actions/workflows/check-dist.yml/badge.svg)](https://github.com/acifani/setup-blood/actions/workflows/check-dist.yml)
-[![Validate](https://github.com/acifani/setup-blood/actions/workflows/validate.yml/badge.svg)](https://github.com/acifani/setup-blood/actions/workflows/validate.yml)
-
-This action sets up a [Blood](https://github.com/anomalyco/blood) environment for GitHub Actions. It:
-
-- downloads a version of Blood, checks it against the checksum in its release, and adds it to the PATH
-- caches the packages your project depends on
-- shows compiler errors and failed tests as annotations on your code, if your project is at the root of the repository
-
-## Usage
+Install [Blood](https://github.com/anomalyco/blood) in GitHub Actions.
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
   - uses: acifani/setup-blood@v1
     with:
-      blood-version: '0.0.22'
-  - run: blood check
+      blood-version: 0.0.23
   - run: blood test
 ```
 
-Blood is pre-alpha and any release can break your code, so it is best to use an exact version.
+If your project uses packages, run `blood pkg fetch` before `blood test`.
 
-If your project depends on packages, run `blood pkg fetch` before the other commands. It reuses the cached packages.
+## Choose a version
 
-### Use the version your project pins
+Blood is in pre-alpha, and any release can break your code. Use an exact version, either in the workflow as above or in your project.
 
-Without `blood-version`, the action uses the version in the `toolchain` field of the `workspace.blood` or `package.blood` file at the root of your repository. If there is no pin, it uses the latest release.
+To keep it in your project, add a `toolchain` field to `workspace.blood` or `package.blood`:
 
-```yaml
-steps:
-  - uses: actions/checkout@v7
-  - uses: acifani/setup-blood@v1
+```
+Package {
+    name: "app"
+    toolchain: "0.0.23"
+}
 ```
 
-If your project is in a subfolder, point `blood-version-file` to it:
+The action then needs no inputs:
 
 ```yaml
-steps:
-  - uses: actions/checkout@v7
-  - uses: acifani/setup-blood@v1
-    with:
-      blood-version-file: app/package.blood
+- uses: acifani/setup-blood@v1
 ```
 
-### Test on several platforms and versions
+If that file isn't at the root of your repository, pass its path:
 
 ```yaml
-jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        blood: ['0.0.22', 'latest']
-    steps:
-      - uses: actions/checkout@v7
-      - uses: acifani/setup-blood@v1
-        with:
-          blood-version: ${{ matrix.blood }}
-      - run: blood test
+- uses: acifani/setup-blood@v1
+  with:
+    blood-version-file: app/package.blood
 ```
 
-## Inputs
+To try your project on the newest release, use `latest`. The action also installs the latest release if you don't choose a version anywhere.
 
-| Input                   | Description                                                       | Default                                                            |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `blood-version`         | An exact version, such as `0.0.22`, or `latest`.                  | The version your project pins, or `latest`                         |
-| `blood-version-file`    | The `workspace.blood` or `package.blood` file to read a pin from. | `workspace.blood` or `package.blood` at the root of the repository |
-| `cache`                 | Whether to cache the packages your project depends on.            | `true`                                                             |
-| `cache-dependency-path` | The `package.lock` files that the cache depends on, as a pattern. | `**/package.lock`                                                  |
+```yaml
+- uses: acifani/setup-blood@v1
+  with:
+    blood-version: latest
+```
 
-## Outputs
+## Choose a runner
 
-| Output          | Description                                      |
-| --------------- | ------------------------------------------------ |
-| `blood-version` | The installed version.                           |
-| `blood-path`    | The folder that holds the `blood` executable.    |
-| `cache-hit`     | Whether the packages were restored from a cache. |
+| Runner                              | Works                                                            |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `ubuntu-latest`, `ubuntu-24.04-arm` | Yes                                                              |
+| `macos-latest`                      | Yes. For WebAssembly builds, run `brew install llvm lld` first.  |
+| `windows-latest`                    | Yes, from Blood 0.0.21. Blood's Windows support is experimental. |
+| `ubuntu-22.04`                      | No. Its Clang is older than version 16, which Blood needs.       |
+| Intel Macs, Windows on Arm          | No. Blood has no builds for them.                                |
 
-The action also sets `BLOOD_TOOLCHAIN=local`, so that `blood` always runs the installed version, even if your project pins another one.
+## See errors in pull requests
 
-## Supported runners
+GitHub shows compiler errors and failed tests next to the line that caused them. This works when your Blood project is at the root of your repository.
 
-The action is tested on `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest` and `windows-latest`.
+## Use the installed version in later steps
 
-- **Clang:** Blood needs version 16 or later to build programs. `ubuntu-22.04` has an older one.
-- **WebAssembly on macOS:** run `brew install llvm lld` first, because the runners have no `wasm-ld`.
-- **Windows:** Blood's support is experimental and starts with version `0.0.21`.
-- **Not supported:** Blood has no builds for Intel Macs or Windows on Arm.
+The action has two outputs: `blood-version`, such as `0.0.23`, and `blood-path`, the folder of the `blood` executable.
 
-## Development
+```yaml
+- uses: acifani/setup-blood@v1
+  id: blood
+- run: echo "Tested with Blood ${{ steps.blood.outputs.blood-version }}"
+```
+
+## Security
+
+The action checks each download against the SHA-256 checksum in Blood's release. It needs no token or permissions.
+
+It has no dependencies and no build step. GitHub runs the files in [`src`](src) as they are, so you can read everything it does there. To make sure that code never changes, replace `v1` with a full commit SHA.
+
+## Contributing
+
+You need Node.js 24.
 
 ```sh
 npm ci
 npm test
-npm run build
+npm run check # formatting, lint and types
+npm run fix   # fixes formatting and lint
 ```
 
-GitHub runs the compiled code in `dist/`, so commit it together with your changes to `src/`.
-
-## License
-
-[MIT](LICENSE)
+GitHub runs `src/main.ts` without installing npm packages, so the code in `src` can only import from Node.js.

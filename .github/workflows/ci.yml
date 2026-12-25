@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  # The next jobs run the action like a user does, without npm ci.
+  runners:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          blood-version-file: test/project/package.blood
+      - run: |
+          blood --version | grep 'blood 0.0.23 '
+          blood test
+          blood run | grep 'hello from Blood'
+        working-directory: test/project
+      - name: Build for WebAssembly
+        # macOS runners have no wasm-ld.
+        if: runner.os != 'macOS'
+        run: blood build project.main --target wasm32-wasip1 -o project.wasm
+        working-directory: test/project
+
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./
+        with:
+          blood-version: 0.0.22
+      - run: blood --version | grep 'blood 0.0.22 '
+
+      - uses: ./
+        id: latest
+        with:
+          blood-version: latest
+      - run: blood --version | grep 'blood ${{ steps.latest.outputs.blood-version }} '
+
+      - uses: ./
+        id: unknown
+        continue-on-error: true
+        with:
+          blood-version: 0.0.0
+      - run: test '${{ steps.unknown.outcome }}' = failure

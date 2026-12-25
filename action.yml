@@ -1,29 +1,19 @@
-name: 'Setup Blood'
-description: 'Set up a specific version of Blood and add it to the PATH'
+name: Setup Blood
+description: Install the Blood programming language and add it to the PATH
 author: acifani
 branding:
-  icon: 'droplet'
-  color: 'red'
+  icon: droplet
+  color: red
 inputs:
   blood-version:
-    description: 'The Blood version to use: an exact version such as 0.0.22, or "latest". By default, the version pinned in blood-version-file, workspace.blood or package.blood, or the latest release if there is no pin.'
+    description: Blood version to install, such as 0.0.23, or latest. By default, the version your project pins, or the latest release if it doesn't pin one.
   blood-version-file:
-    description: 'Path to the workspace.blood or package.blood file whose `toolchain` field names the version. By default, the one at the root of the repository.'
-  cache:
-    description: 'Whether to cache the Blood packages your project depends on.'
-    default: 'true'
-  cache-dependency-path:
-    description: 'Path or glob pattern of the package.lock files that the cache depends on.'
-    default: '**/package.lock'
+    description: Path to the workspace.blood or package.blood file that pins the version, if it isn't at the root of the repository. Ignored if blood-version is set.
 outputs:
   blood-version:
-    description: 'The installed Blood version.'
+    description: Installed Blood version
   blood-path:
-    description: 'The folder that holds the blood executable.'
-  cache-hit:
-    description: 'Whether the packages were restored from the cache.'
+    description: Folder of the blood executable
 runs:
-  using: 'node24'
-  main: 'dist/setup/index.js'
-  post: 'dist/save-cache/index.js'
-  post-if: success()
+  using: node24
+  main: src/main.ts

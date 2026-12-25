@@ -1,106 +1,50 @@
-import * as core from '@actions/core';
-import { HttpClient } from '@actions/http-client';
-import fs from 'node:fs';
-import path from 'node:path';
-import { releasesUrl } from './release.ts';
+import { existsSync, readFileSync } from "node:fs";
+import { download, releasesUrl } from "./download.ts";
 
-// The files Blood itself reads a version pin from, in the same order.
-const manifestNames = ['workspace.blood', 'package.blood'];
-
-export async function resolveVersion(): Promise<string> {
-  const version = core.getInput('blood-version');
-  const versionFile = core.getInput('blood-version-file');
-
+export async function resolveVersion(version: string, versionFile: string): Promise<string> {
   if (version) {
-    if (versionFile) {
-      core.warning(
-        'Both blood-version and blood-version-file are set, only blood-version will be used',
-      );
-    }
-    return version === 'latest' ? findLatestVersion() : parseVersion(version);
+    return version === "latest" ? latestVersion() : parseVersion(version);
   }
 
-  const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
-
-  if (versionFile) {
-    const file = path.resolve(workspace, versionFile);
-    if (!fs.existsSync(file)) {
-      throw new Error(`The blood-version-file ${versionFile} does not exist`);
-    }
-    const pin = readPin(fs.readFileSync(file, 'utf8'));
-    if (!pin) {
-      throw new Error(
-        `${versionFile} does not pin a version. Add a line such as toolchain: "0.0.22"`,
-      );
-    }
-    core.info(`${versionFile} pins Blood ${pin}`);
+  // Blood reads its pin from the first of these files that exists.
+  const files = versionFile ? [versionFile] : ["workspace.blood", "package.blood"];
+  const file = files.find((name) => existsSync(name));
+  const pin = file && readPin(readFileSync(file, "utf8"));
+  if (pin) {
+    console.log(`${file} pins Blood ${pin}.`);
     return parseVersion(pin);
   }
-
-  const manifest = manifestNames.find((name) =>
-    fs.existsSync(path.join(workspace, name)),
-  );
-  if (manifest) {
-    const pin = readPin(
-      fs.readFileSync(path.join(workspace, manifest), 'utf8'),
+  if (versionFile) {
+    throw new Error(
+      file
+        ? `${file} doesn't pin a version. Add a line like toolchain: "0.0.23".`
+        : `Couldn't find ${versionFile}. Check the path, and run actions/checkout before this action.`,
     );
-    if (pin) {
-      core.info(`${manifest} pins Blood ${pin}`);
-      return parseVersion(pin);
-    }
   }
 
-  core.info('No Blood version requested or pinned, using the latest release');
-  return findLatestVersion();
+  console.log("The project doesn't pin a Blood version. Using the latest release.");
+  return latestVersion();
 }
 
 export function parseVersion(version: string): string {
-  const match = /^v?((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})$/.exec(version);
-  if (!match) {
-    throw new Error(
-      `Invalid Blood version "${version}". Use an exact version such as 0.0.22, or latest`,
-    );
-  }
+  const match = /^v?(\d+\.\d+\.\d+)$/.exec(version);
+  if (!match) throw new Error(`"${version}" isn't a Blood version. Use one like 0.0.23.`);
   return match[1];
 }
 
-/**
- * Reads the `toolchain` field of a workspace.blood or package.blood file,
- * ignoring comments, strings and fields of nested values.
- */
+/** Finds the `toolchain` field of a workspace.blood or package.blood file. */
 export function readPin(manifest: string): string | undefined {
-  const tokens =
-    manifest
-      .match(/\/\/.*|"(?:\\.|[^"\\])*"|\w+|[^\s\w]/g)
-      ?.filter((token) => !token.startsWith('//')) ?? [];
-
-  let depth = 0;
-  for (const [i, token] of tokens.entries()) {
-    if ('{[('.includes(token)) {
-      depth++;
-    } else if ('}])'.includes(token)) {
-      depth--;
-    } else if (depth === 1 && token === 'toolchain' && tokens[i + 1] === ':') {
-      return tokens[i + 2]?.replaceAll('"', '');
-    }
+  // Also matches whole comments and strings, to skip the ones that mention the field.
+  const pattern = /\/\/.*|\btoolchain\s*:\s*"([^"]*)"|"(?:\\.|[^"\\])*"/g;
+  for (const [, pin] of manifest.matchAll(pattern)) {
+    if (pin) return pin;
   }
-  return undefined;
 }
 
-// Reads the version from where the "latest" page redirects to, because the
-// GitHub API needs a token to avoid its rate limit.
-async function findLatestVersion(): Promise<string> {
-  const client = new HttpClient('setup-blood', [], {
-    allowRedirects: false,
-    allowRetries: true,
-    maxRetries: 3,
-  });
-  const response = await client.head(`${releasesUrl}/latest`);
-  const tag = response.message.headers.location?.split('/tag/')[1];
-  if (!tag) {
-    throw new Error(
-      `Could not find the latest Blood release: ${releasesUrl}/latest answered with status ${response.message.statusCode}`,
-    );
-  }
-  return parseVersion(decodeURIComponent(tag));
+async function latestVersion(): Promise<string> {
+  // The files listed here have the version in their names. GitHub's API would need a token.
+  const checksums = await download(`${releasesUrl}/latest/download/SHA256SUMS.txt`);
+  const version = /blood-(\d+\.\d+\.\d+)-/.exec(String(checksums))?.[1];
+  if (!version) throw new Error(`Couldn't find the latest Blood release. See ${releasesUrl}`);
+  return version;
 }
